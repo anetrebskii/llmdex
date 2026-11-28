@@ -46,17 +46,17 @@ llmdex query "how does authentication work"
 
 That's it. The first index downloads the embedding model once, about 490 MB, into `~/.llmdex/models`. Queries after that are instant.
 
-### Using with Claude Code
+### Using with Claude Code and Codex
 
 ```bash
-# Add llmdex instructions to Claude Code (global — works in every project)
+# Add llmdex instructions to Claude Code and Codex (global — works in every project)
 llmdex init global
 
 # Or per-project only
 llmdex init
 ```
 
-This teaches Claude Code to use `llmdex` for semantic search automatically. See [Claude Code integration](#claude-code-integration) for details.
+This teaches Claude Code and Codex to use `llmdex` for semantic search automatically. See [Claude Code and Codex integration](#claude-code-and-codex-integration) for details.
 
 ## Commands
 
@@ -387,19 +387,24 @@ llmdex query -k 10 "error handling in API routes"
 llmdex index
 ```
 
-## Claude Code integration
+## Claude Code and Codex integration
 
-### `llmdex init` — Integrate with Claude Code
+### `llmdex init` — Integrate with Claude Code and Codex
 
-Adds a `## LLMDEX — Semantic Search` section to `CLAUDE.md` that teaches Claude Code when and how to use `llmdex` for semantic search.
+Writes instructions that teach the agent when and how to use `llmdex` for semantic search:
+
+- **Claude Code** — writes `llmdex.md` and adds `@llmdex.md` to `CLAUDE.md`.
+- **Codex** — Codex does not follow `@` imports, so the same instructions go inline into `AGENTS.md`, between `<!-- llmdex:begin -->` and `<!-- llmdex:end -->`. Each run replaces that block and leaves the rest of the file alone.
 
 ```bash
-# Add to the current project's .claude/CLAUDE.md (default)
+# Current project: .claude/CLAUDE.md and ./AGENTS.md (default)
 llmdex init
 
-# Add globally to ~/.claude/CLAUDE.md — works in every project
+# Globally: ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md (or $CODEX_HOME/AGENTS.md)
 llmdex init global
 ```
+
+Global scope skips Codex when `~/.codex` (or `$CODEX_HOME`) does not exist.
 
 **Cost optimization:** llmdex reduces Claude Code API costs by 50-60% on typical tasks. Instead of scanning dozens of files to find relevant code, Claude gets precise results from llmdex and spends tokens on the actual work. The savings scale with codebase size -- larger projects see bigger gains.
 

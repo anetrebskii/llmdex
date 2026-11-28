@@ -547,18 +547,62 @@ def _ensure_llmdex_md(claude_dir):
         claude_md.write_text(INTEGRATE_REFERENCE)
 
 
+CODEX_BLOCK_BEGIN = "<!-- llmdex:begin -->"
+CODEX_BLOCK_END = "<!-- llmdex:end -->"
+
+
+def _ensure_codex_agents_md(agents_md):
+    """Write the llmdex instructions inline into AGENTS.md as a managed block.
+
+    Codex does not resolve @imports, so the content is embedded and replaced on every run.
+    """
+    from pathlib import Path
+
+    agents_md = Path(agents_md)
+    block = f"{CODEX_BLOCK_BEGIN}\n{LLMDEX_MD_CONTENT.rstrip()}\n{CODEX_BLOCK_END}\n"
+    existing = agents_md.read_text() if agents_md.exists() else ""
+    start = existing.find(CODEX_BLOCK_BEGIN)
+    end = existing.find(CODEX_BLOCK_END, start)
+    if start != -1 and end != -1:
+        tail = existing[end + len(CODEX_BLOCK_END):].lstrip("\n")
+        updated = existing[:start] + block + ("\n" + tail if tail else "")
+    elif existing.strip():
+        separator = "\n" if existing.endswith("\n") else "\n\n"
+        updated = existing + separator + block
+    else:
+        updated = block
+    if updated != existing:
+        agents_md.parent.mkdir(parents=True, exist_ok=True)
+        agents_md.write_text(updated)
+
+
+def _codex_home():
+    import os
+    from pathlib import Path
+
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
+
+
 def cmd_init(args):
     from pathlib import Path
 
     if args.scope == "global":
         claude_dir = Path.home() / ".claude"
         label = "global (~/.claude/)"
+        codex_home = _codex_home()
+        agents_md = codex_home / "AGENTS.md" if codex_home.is_dir() else None
     else:
         claude_dir = Path(".claude")
         label = f"project ({claude_dir}/)"
+        agents_md = Path("AGENTS.md")
 
     _ensure_llmdex_md(claude_dir)
-    print(f"Wrote {claude_dir / 'llmdex.md'}")
+    print(f"Claude Code: wrote {claude_dir / 'llmdex.md'}")
+    if agents_md is None:
+        print(f"Codex: {codex_home} not found -- skipped")
+    else:
+        _ensure_codex_agents_md(agents_md)
+        print(f"Codex: updated {agents_md}")
     print(f"Integration: {label} -- done")
 
 
@@ -807,14 +851,14 @@ def main():
     p_init = sub.add_parser(
         "init",
         aliases=["i"],
-        help="Add LLMDEX instructions to Claude Code CLAUDE.md",
+        help="Add LLMDEX instructions for Claude Code (CLAUDE.md) and Codex (AGENTS.md)",
     )
     p_init.add_argument(
         "scope",
         nargs="?",
         default="project",
         choices=["global", "project"],
-        help="Integration scope: 'global' (~/.claude/CLAUDE.md) or 'project' (.claude/CLAUDE.md, default)",
+        help="Integration scope: 'global' (~/.claude/CLAUDE.md, ~/.codex/AGENTS.md) or 'project' (.claude/CLAUDE.md, AGENTS.md, default)",
     )
 
     args = parser.parse_args()
